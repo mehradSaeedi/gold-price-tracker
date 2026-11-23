@@ -55,17 +55,15 @@ func main() {
 	defer database.Close()
 
 	// /\ Keep every configured site visible before its first request succeeds.
-	store := newPriceStore([]string{
+	sites := []string{
 		"Milli", "WallGold", "Talano", "Goldika", "Talasea", "Taline", "MelliGold", "Hamrahgold",
 		"TapsiGold", "Invi", "Myshemsh", "Gerami", "Snapp Sarmayeh", "Daric", "Zarafza", "Zarpay", "Zarpin",
 		"Ecogold", "Digikala",
-	})
+	}
 
-	health := newHealthStore([]string{
-		"Milli", "WallGold", "Talano", "Goldika", "Talasea", "Taline", "MelliGold", "Hamrahgold",
-		"TapsiGold", "Invi", "Myshemsh", "Gerami", "Snapp Sarmayeh", "Daric", "Zarafza", "Zarpay", "Zarpin",
-		"Ecogold", "Digikala",
-	})
+	store := newPriceStore(sites)
+
+	health := newHealthStore(sites)
 
 	fetchers := []struct {
 		name    string
@@ -102,92 +100,35 @@ func main() {
 
 	// /\\ Keep Invi's public market stream alive and save each accepted gold quote like the other live feeds.
 	invi := scraper.NewInviScraper()
-	go func() {
-		for {
-			health.recordAttempt("Invi", time.Now())
-			prices := make(chan scraper.Price, 10)
-			go func() {
-				sessionSucceeded := false
-				for price := range prices {
-					if err := recordPrice(price, store, database); err != nil {
-						health.recordFailure("Invi", "Invi quote update failed", time.Now())
-						log.Printf("Invi quote update failed: %v", err)
-						continue
-					}
-					if !sessionSucceeded {
-						health.recordSuccess("Invi", time.Now())
-						sessionSucceeded = true
-					}
-				}
-			}()
-			if err := invi.Start(prices); err != nil {
-				health.recordFailure("Invi", "Invi couldn't connect", time.Now())
-				log.Printf("Invi connection ended: %v", err)
-			}
-			close(prices)
-			time.Sleep(5 * time.Second)
-		}
-	}()
+	go runPriceStream(streamConfig{
+		site:              "Invi",
+		logName:           "Invi",
+		source:            "Invi WebSocket",
+		connectionFailure: "Invi couldn't connect",
+		quoteFailure:      "Invi quote update failed",
+		start:             invi.Start,
+	}, store, health, database)
 
 	hamrah := scraper.NewHamrahScraper()
-	go func() {
-		for {
-			health.recordAttempt("Hamrahgold", time.Now())
-			prices := make(chan scraper.Price, 10)
-			go func() {
-				sessionSucceeded := false
-				for price := range prices {
-					if price.Source == "" {
-						price.Source = "HamrahGold WebSocket"
-					}
-					if err := recordPrice(price, store, database); err != nil {
-						health.recordFailure("Hamrahgold", "HamrahGold quote update failed", time.Now())
-						log.Printf("HamrahGold quote update failed: %v", err)
-						continue
-					}
-					if !sessionSucceeded {
-						health.recordSuccess("Hamrahgold", time.Now())
-						sessionSucceeded = true
-					}
-				}
-			}()
-			if err := hamrah.Start(prices); err != nil {
-				health.recordFailure("Hamrahgold", "HamrahGold quote update failed", time.Now())
-				log.Printf("HamrahGold connection ended: %v", err)
-			}
-			close(prices)
-			time.Sleep(5 * time.Second)
-		}
-	}()
+	go runPriceStream(streamConfig{
+		site:              "Hamrahgold",
+		logName:           "hamrahGold",
+		source:            "HamrahGold WebSocket",
+		connectionFailure: "HamrahGold couldn't connect",
+		quoteFailure:      "HamrahGold quote update failed",
+		start:             hamrah.Start,
+	}, store, health, database)
 
 	// /\\ Keep Myshemsh's Socket.IO subscription alive and save each accepted gold quote.
 	myshemsh := scraper.NewMyshemshScraper()
-	go func() {
-		for {
-			health.recordAttempt("Myshemsh", time.Now())
-			prices := make(chan scraper.Price, 10)
-			go func() {
-				sessionSucceeded := false
-				for price := range prices {
-					if err := recordPrice(price, store, database); err != nil {
-						health.recordFailure("Myshemsh", "Myshemsh quote update failed", time.Now())
-						log.Printf("Myshemsh quote update failed: %v", err)
-						continue
-					}
-					if !sessionSucceeded {
-						health.recordSuccess("Myshemsh", time.Now())
-						sessionSucceeded = true
-					}
-				}
-			}()
-			if err := myshemsh.Start(prices); err != nil {
-				health.recordFailure("Myshemsh", "Myshemsh quote update failed", time.Now())
-				log.Printf("Myshemsh connection ended: %v", err)
-			}
-			close(prices)
-			time.Sleep(5 * time.Second)
-		}
-	}()
+	go runPriceStream(streamConfig{
+		site:              "Myshemsh",
+		logName:           "Myshemsh",
+		source:            "Myshemsh WebSocket",
+		connectionFailure: "Myshemsh couldn't connect",
+		quoteFailure:      "Myshemsh quote update failed",
+		start:             myshemsh.Start,
+	}, store, health, database)
 
 	registerAPIHandlers(mux, store, health, database)
 	registerAssetHandlers(mux)

@@ -40,6 +40,7 @@ type priceStatus struct {
 	Unchanged bool
 }
 
+// `historyOptions` contains the validated query options shared by history endpoints.
 type historyOptions struct {
 	interval string
 	seconds  int64
@@ -49,8 +50,11 @@ type historyOptions struct {
 	limit    int
 }
 
+// `parseHistoryOptions` parses and validates the query parameters shared by
+// the candles and best-offers endpoints.
 func parseHistoryOptions(query url.Values) (historyOptions, error) {
 	options := historyOptions{
+		// Use the API defaults when grams and limit are omitted.
 		interval: query.Get("interval"),
 		grams:    1,
 		limit:    500,

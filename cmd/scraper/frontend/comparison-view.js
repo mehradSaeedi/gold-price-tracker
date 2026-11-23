@@ -207,6 +207,18 @@ export function createComparisonView({
       }
       providerName.textContent = displayProviderName(price.site);
       provider.append(providerName);
+      const infoButton = document.createElement("button");
+      infoButton.type = "button";
+      infoButton.className = "provider-info-button";
+      infoButton.dataset.providerInfo = price.site;
+      infoButton.dataset.providerInfoLabel = displayProviderName(price.site);
+      infoButton.dataset.providerBuyFee = JSON.stringify(price.buyFee ?? null);
+      infoButton.dataset.providerSellFee = JSON.stringify(price.sellFee ?? null);
+      infoButton.dataset.providerFeeIncluded = String(Boolean(price.feeIncludedInPrice));
+      infoButton.setAttribute("aria-label", `اطلاعات ${displayProviderName(price.site)}`);
+      infoButton.title = `اطلاعات ${displayProviderName(price.site)}`;
+      infoButton.innerHTML = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v4m0-6h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+      provider.append(infoButton);
       const chartButton = document.createElement("button");
       chartButton.type = "button";
       chartButton.className = "provider-chart-button";

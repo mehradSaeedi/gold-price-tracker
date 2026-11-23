@@ -10,6 +10,66 @@ import (
 	"github.com/mehradSaeedi/gold-price-tracker/internal/storage"
 )
 
+const (
+	streamPriceBufferSize = 10
+	streamRetryDelay      = 5 * time.Second
+	pricePollInterval     = 30 * time.Second
+)
+
+type streamConfig struct {
+	site              string
+	logName           string
+	source            string
+	connectionFailure string
+	quoteFailure      string
+	start             func(chan<- scraper.Price) error
+}
+
+func runPriceStream(
+	config streamConfig,
+	store *priceStore,
+	health *healthStore,
+	database pricePersistence,
+) {
+	for {
+		health.recordAttempt(config.site, time.Now())
+
+		prices := make(chan scraper.Price, streamPriceBufferSize)
+		consumerDone := make(chan struct{})
+
+		go func() {
+			defer close(consumerDone)
+			sessionSucceeded := false
+
+			for price := range prices {
+				if price.Source == "" && config.source != "" {
+					price.Source = config.source
+				}
+
+				if err := recordPrice(price, store, database); err != nil {
+					health.recordFailure(config.site, config.quoteFailure, time.Now())
+					log.Printf("%s quote update failed: %v", config.logName, err)
+					continue
+				}
+
+				if !sessionSucceeded {
+					health.recordSuccess(config.site, time.Now())
+					sessionSucceeded = true
+				}
+			}
+		}()
+
+		if err := config.start(prices); err != nil {
+			health.recordFailure(config.site, config.connectionFailure, time.Now())
+			log.Printf("%s connection ended: %v", config.logName, err)
+		}
+
+		close(prices)
+		<-consumerDone
+		time.Sleep(streamRetryDelay)
+	}
+}
+
 // /\ Collect a quote the same way for HTTP scrapers and the WebSocket feed: validate it, show it, then append it.
 func recordPrice(price scraper.Price, store *priceStore, database pricePersistence) error {
 	return recordPriceAt(price, store, database, time.Now)
@@ -88,7 +148,7 @@ func pollPrices(name, source string, fetcher priceFetcher, store *priceStore, he
 	}
 
 	refresh()
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(pricePollInterval)
 	defer ticker.Stop()
 	for range ticker.C {
 		refresh()
