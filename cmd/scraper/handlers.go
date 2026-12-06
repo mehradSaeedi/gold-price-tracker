@@ -213,9 +213,7 @@ func registerAPIHandlers(mux *http.ServeMux, store *priceStore, health *healthSt
 		configuredSites := store.list()
 		sites := make([]string, 0, len(configuredSites))
 		for _, price := range configuredSites {
-			if !price.Unchanged {
-				sites = append(sites, price.Site)
-			}
+			sites = append(sites, price.Site)
 		}
 		points, err := database.BestOffers(ctx,
 			options.interval,

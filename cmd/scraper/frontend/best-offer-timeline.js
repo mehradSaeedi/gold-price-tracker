@@ -81,8 +81,7 @@
   function render(rows, selectedRange, side) {
     const [siteKey, valueKey] = side === "buy" ? ["buySite", "buyToman"] : ["sellSite", "sellToman"];
     const points = rows.map((row) => ({ time: Date.parse(row.timestamp), site: row[siteKey], value: Number(row[valueKey]) }))
-      .filter((point) => Number.isFinite(point.time) && point.site && point.value > 0
-        && (!livePricesLoaded || !currentPrices.get(point.site)?.unchanged))
+      .filter((point) => Number.isFinite(point.time) && point.site && point.value > 0)
       .sort((a, b) => a.time - b.time);
     if (!points.length) { showEmpty("برای این بازه هنوز پیشنهادهای تاریخی کافی ثبت نشده است."); return; }
     const siteOrder = [...new Set(points.map((point) => point.site))].sort();

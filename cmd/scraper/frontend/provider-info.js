@@ -45,11 +45,12 @@ const providerInfo = {
     sources: [{ label: "ایران‌بروکر", href: "https://iranbroker.net/gold_platform/goldika/" }],
   },
   Talasea: {
-    minimum: "۳۰ سوت",
-    products: unavailable,
+    minimumPurchase: "۱۰۰٬۰۰۰ تومان",
+    minimum: unavailable,
+    products: "نوع محصول از فهرست هنگام درخواست انتخاب می‌شود",
     method: unavailable,
     deliveryCost: unavailable,
-    makingCost: unavailable,
+    makingCost: "اجرت ساخت دریافت می‌شود؛ مبلغ اعلام نشده",
     shippingCost: unavailable,
     sources: [{ label: "سایت طلاسی", href: "https://talasea.ir/" }],
   },
@@ -78,9 +79,13 @@ const providerInfo = {
     ],
   },
   TapsiGold: {
-    minimum: unavailable, products: unavailable, method: unavailable,
-    deliveryCost: unavailable, makingCost: unavailable, shippingCost: unavailable,
-    sources: [],
+    minimum: "مطابق شرایط ملی‌گلد",
+    products: "مطابق گزینه‌های تحویل ملی‌گلد",
+    method: "از زیرساخت و شرایط ملی‌گلد استفاده می‌کند",
+    deliveryCost: "مطابق تعرفه ملی‌گلد؛ وابسته به وزن",
+    makingCost: "مطابق محصول انتخابی در ملی‌گلد",
+    shippingCost: "مبلغ در منبع مشخص نشده",
+    sources: [{ label: "سؤالات ملی‌گلد", href: "https://melligold.com/faq" }, { label: "ایران‌بروکر", href: "https://iranbroker.net/gold_platform/melligold/" }],
   },
   Hamrahgold: {
     minimum: "آب‌شده: بیش از ۲۰ گرم؛ پارسیان: از ۱۰ سوت پلمپ",
@@ -106,8 +111,12 @@ const providerInfo = {
     sources: [],
   },
   Gerami: {
-    minimum: unavailable, products: unavailable, method: unavailable,
-    deliveryCost: unavailable, makingCost: unavailable, shippingCost: unavailable,
+    minimum: "۳۰۰ سوت برای پارسیان؛ ۵۰۰ سوت برای زربد",
+    products: "پارسیان: ۳۰۰ سوت تا ۲ گرم؛ زربد: ۵۰۰ سوت تا ۲۰ گرم",
+    method: unavailable,
+    deliveryCost: "پارسیان: ۱٫۵٪ تا ۰٫۹٪؛ زربد: ۱۳٪ تا ۱٫۵٪، بسته به وزن",
+    makingCost: "درصدها به وزن شمش وابسته‌اند؛ جزئیات در ردیف کارمزد تحویل",
+    shippingCost: unavailable,
     sources: [],
   },
   "Snapp Sarmayeh": {
@@ -146,8 +155,12 @@ const providerInfo = {
     sources: [{ label: "ایران‌بروکر", href: "https://iranbroker.net/gold_platform/zarpay/" }],
   },
   Zarpin: {
-    minimum: unavailable, products: unavailable, method: unavailable,
-    deliveryCost: unavailable, makingCost: unavailable, shippingCost: unavailable,
+    minimum: "نیم گرم",
+    products: "شمش زربد: نیم، ۱، ۲٫۵، ۵ یا ۱۰ گرم",
+    method: "تحویل حضوری در شعب زربد؛ ارسال درب منزل ندارد",
+    deliveryCost: "کارمزد ضرب بر اساس وزن؛ مبلغ در صفحه درخواست تحویل نمایش داده می‌شود",
+    makingCost: "کارمزد ضرب شمش زربد؛ هنگام ثبت درخواست مشخص می‌شود",
+    shippingCost: "تحویل حضوری؛ ارسال درب منزل ممکن نیست",
     sources: [],
   },
   Ecogold: {
@@ -212,6 +225,7 @@ function showProviderInfo(button) {
   const content = dialog.querySelector(".provider-info-content");
   content.replaceChildren(
     section("شرایط دریافت", [
+      row("حداقل خرید آنلاین", info.minimumPurchase),
       row("حداقل موجودی لازم برای درخواست", info.minimum),
       row("محصول‌ها و وزن‌ها", info.products),
       row("روش دریافت", info.method),

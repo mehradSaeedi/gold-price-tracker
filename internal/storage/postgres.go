@@ -335,9 +335,12 @@ func (p *Postgres) BestOffers(ctx context.Context, interval string, seconds int6
 			-- Use the app's configured providers instead of scanning historical rows to rediscover them.
 			SELECT unnest($6::text[]) AS site
 		), latest AS (
-			-- For each provider and bucket, fetch its newest quote with an indexed lookup.
-			-- This avoids aggregating and sorting every historical observation in the range.
+			-- For each provider and bucket, fetch its newest quote and the adjacent bucket quotes with indexed lookups.
 			SELECT buckets.bucket, sites.site,
+				(COALESCE(previous.buy_toman = quote.buy_toman, FALSE)
+				 OR COALESCE(following.buy_toman = quote.buy_toman, FALSE)) AS buy_unchanged,
+				(COALESCE(previous.sell_toman = quote.sell_toman, FALSE)
+				 OR COALESCE(following.sell_toman = quote.sell_toman, FALSE)) AS sell_unchanged,
 				CASE WHEN quote.fee_included_in_price THEN round(quote.buy_toman::numeric * $5::numeric)::bigint
 				     ELSE round(quote.buy_toman::numeric * (1::numeric + COALESCE(quote.buy_fee_rate, 0)::numeric) * $5::numeric + COALESCE(quote.buy_fee_fixed_toman, 0)::numeric)::bigint END AS buy_total,
 				CASE WHEN quote.fee_included_in_price THEN round(quote.sell_toman::numeric * $5::numeric)::bigint
@@ -348,7 +351,8 @@ func (p *Postgres) BestOffers(ctx context.Context, interval string, seconds int6
 			CROSS JOIN sites
 			CROSS JOIN params
 			JOIN LATERAL (
-				SELECT observation.buy_toman, observation.sell_toman,
+				SELECT observation.id, observation.fetched_at,
+				       observation.buy_toman, observation.sell_toman,
 				       observation.buy_fee_rate, observation.buy_fee_fixed_toman,
 				       observation.sell_fee_rate, observation.sell_fee_fixed_toman,
 				       observation.fee_included_in_price
@@ -359,15 +363,33 @@ func (p *Postgres) BestOffers(ctx context.Context, interval string, seconds int6
 				ORDER BY observation.fetched_at DESC, observation.id DESC
 				LIMIT 1
 			) AS quote ON TRUE
+			LEFT JOIN LATERAL (
+				SELECT prior.buy_toman, prior.sell_toman
+				FROM price_observations AS prior
+				WHERE prior.site = sites.site
+				  AND prior.fetched_at >= buckets.bucket - params.width
+				  AND prior.fetched_at < buckets.bucket
+				ORDER BY prior.fetched_at DESC, prior.id DESC
+				LIMIT 1
+			) AS previous ON TRUE
+			LEFT JOIN LATERAL (
+				SELECT following.buy_toman, following.sell_toman
+				FROM price_observations AS following
+				WHERE following.site = sites.site
+				  AND following.fetched_at >= buckets.bucket + params.width
+				  AND following.fetched_at < buckets.bucket + params.width * 2
+				ORDER BY following.fetched_at DESC, following.id DESC
+				LIMIT 1
+			) AS following ON TRUE
 		), buys AS (
 			-- Ignore providers whose fees are unknown; compare customer-facing totals.
 			SELECT DISTINCT ON (bucket) bucket, site, buy_total
-			FROM latest WHERE buy_known ORDER BY bucket, buy_total, site
+			FROM latest WHERE buy_known AND NOT buy_unchanged ORDER BY bucket, buy_total, site
 		), sells AS (
 			SELECT DISTINCT ON (bucket) bucket, site, sell_total
-			FROM latest WHERE sell_known ORDER BY bucket, sell_total DESC, site
+			FROM latest WHERE sell_known AND NOT sell_unchanged ORDER BY bucket, sell_total DESC, site
 		), observed_buckets AS (
-			SELECT bucket FROM latest GROUP BY bucket
+			SELECT bucket FROM latest JOIN buckets USING (bucket) GROUP BY bucket
 		)
 		SELECT observed_buckets.bucket, COALESCE(buys.site, ''), COALESCE(buys.buy_total, 0),
 		       COALESCE(sells.site, ''), COALESCE(sells.sell_total, 0)

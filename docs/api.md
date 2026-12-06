@@ -107,4 +107,4 @@ selling gold. `grams` defaults to 1 and affects fixed-fee calculations.
 The endpoint uses the same interval, time range, limit, and grams rules as
 `/api/candles`.
 
-- **Best-offer selection:** Only providers not marked `unchanged` are considered. Among providers with known fees, the endpoint picks the lowest customer buy total and highest customer sell total per bucket.
+- **Best-offer selection:** Configured providers are considered regardless of their current `unchanged` status. For each bucket, a provider’s latest quote is excluded for a side when that side’s price matches the latest quote in either adjacent bucket. Among the remaining providers with known fees, the endpoint picks the lowest customer buy total and highest customer sell total per bucket.
