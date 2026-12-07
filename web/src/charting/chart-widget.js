@@ -1,5 +1,5 @@
 // TradingView datafeed and chart lifecycle controller for provider price history.
-import { providerDisplayNames } from "./provider-data.js";
+import { providerDisplayNames } from "../lib/provider-data.js";
 
 export function createChartController({ numberFormat, decimalNumberFormat, displayProviderName }) {
     // /\ TradingView's chart asks this adapter for its supported resolutions and stored bars.
@@ -22,12 +22,13 @@ export function createChartController({ numberFormat, decimalNumberFormat, displ
       "mainSeriesProperties.candleStyle.wickDownColor": light ? "#B64C47" : "#E47770",
       };
     };
-    window.addEventListener("dashboard-theme-change", (event) => {
+    const handleThemeChange = (event) => {
       const theme = event.detail?.theme === "light" ? "light" : "dark";
       if (!widget) return;
       const overrides = chartOverridesForTheme(theme);
       widget.changeTheme(theme).then(() => widget.applyOverrides(overrides)).catch(() => {});
-    });
+    };
+    window.addEventListener("dashboard-theme-change", handleThemeChange);
     // /\ Show time-axis labels using the Persian calendar while keeping time ticks in UTC as TradingView expects.
     // const persianAxisFormats = {
     //   Year: new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", timeZone: "UTC" }),
@@ -520,66 +521,24 @@ export function createChartController({ numberFormat, decimalNumberFormat, displ
     function updateChartSites(prices) {
       excludedStagnantSites = new Set(prices.filter(price => price.unchanged).map(price => price.site));
       const select = document.getElementById("chart-site");
-      const host = document.getElementById("chart-sites");
       const sites = [...new Set(prices.map((price) => price.site).filter(Boolean))].sort();
       chartProviderSites = sites;
-      const previous = select.value;
-      const previousSelection = new Set([...host.querySelectorAll("input:checked")].map((input) => input.value));
       if (!sites.length) return;
-      const options = sites.map((site) => {
-        const option = document.createElement("option");
-        option.value = site;
-        option.textContent = displayProviderName(site);
-        return option;
-      });
-      const marketMedianOption = document.createElement("option");
-      marketMedianOption.value = marketMedianSite;
-      marketMedianOption.textContent = "میانه همه پلتفرم‌ها";
-      options.push(marketMedianOption);
-      select.replaceChildren(...options);
       select.disabled = false;
-      if (previous === marketMedianSite || sites.includes(previous)) select.value = previous;
-      else select.value = sites[0];
-      host.replaceChildren(...sites.map((site) => {
-        const label = document.createElement("label");
-        label.className = "chart-site-option";
-        const input = document.createElement("input");
-        input.type = "checkbox"; input.value = site; input.checked = previousSelection.has(site);
-        input.addEventListener("change", () => {
-          syncChartSymbol();
-        });
-        const name = document.createElement("span"); name.textContent = displayProviderName(site);
-        label.append(input, name); return label;
-      }));
-      const availableSelections = new Set([...host.querySelectorAll("input:checked")].map((input) => input.value));
-      const count = availableSelections.size;
-      document.getElementById("chart-compare-count").textContent = count ? `${count}` : "";
-      document.getElementById("chart-compare-trigger").setAttribute("aria-label", count ? `مقایسه سایت‌ها، ${count} سایت انتخاب شده` : "مقایسه سایت‌ها");
+      if (select.value !== marketMedianSite && !sites.includes(select.value)) select.value = sites[0];
       if (!chartInitialized) initializeChart();
       else syncChartSymbol();
     }
 
-    // /\ Keep comparison controls out of the way until the reader chooses to compare sites.
-    const compareTrigger = document.getElementById("chart-compare-trigger");
-    const compareMenu = document.getElementById("chart-compare-menu");
-    function setCompareMenuOpen(open) {
-      compareMenu.hidden = !open;
-      compareTrigger.setAttribute("aria-expanded", String(open));
-    }
-    compareTrigger.addEventListener("click", () => setCompareMenuOpen(compareMenu.hidden));
-    document.getElementById("chart-compare-close").addEventListener("click", () => {
-      setCompareMenuOpen(false);
-      compareTrigger.focus();
-    });
-    document.addEventListener("pointerdown", (event) => {
-      if (!event.target.closest(".chart-compare-wrap")) setCompareMenuOpen(false);
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !compareMenu.hidden) {
-        setCompareMenuOpen(false);
-        compareTrigger.focus();
-      }
-    });
-
-    return { updateChartSites, syncChartSymbol, initializeChart, isChartInitialized: () => chartInitialized, marketMedianSite };
+    return {
+      updateChartSites, syncChartSymbol, initializeChart,
+      isChartInitialized: () => chartInitialized, marketMedianSite,
+      destroy() {
+        window.removeEventListener("dashboard-theme-change", handleThemeChange);
+        if (widget) { try { widget.remove(); } catch (_) {} }
+        widget = null;
+        widgetReady = false;
+        chartInitialized = false;
+      },
+    };
 }

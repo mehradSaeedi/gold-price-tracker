@@ -4,7 +4,7 @@ const unavailable = "—";
 
 // Official provider sources come first. IranBroker's .net review is used when
 // the provider does not publish the detail. Unknown values stay unavailable.
-const providerInfo = {
+export const providerInfo = {
   Milli: {
     minimum: unavailable,
     products: "طلای آب‌شده در قالب شمش پلمب",
@@ -182,74 +182,3 @@ const providerInfo = {
     sources: [{ label: "ایران‌بروکر", href: "https://iranbroker.net/gold_platform/digikala-gold/" }],
   },
 };
-
-function row(title, value) {
-  const wrap = document.createElement("div");
-  const dt = document.createElement("dt");
-  const dd = document.createElement("dd");
-  dt.textContent = title;
-  dd.textContent = value || unavailable;
-  wrap.append(dt, dd);
-  return wrap;
-}
-
-function section(title, rows) {
-  const group = document.createElement("section");
-  group.className = "provider-info-section";
-  const heading = document.createElement("h3");
-  heading.textContent = title;
-  const list = document.createElement("dl");
-  list.className = "provider-info-list";
-  list.append(...rows);
-  group.append(heading, list);
-  return group;
-}
-
-function ensureDialog() {
-  let dialog = document.getElementById("provider-info-dialog");
-  if (dialog) return dialog;
-  dialog = document.createElement("dialog");
-  dialog.id = "provider-info-dialog";
-  dialog.className = "provider-info-dialog";
-  dialog.setAttribute("aria-labelledby", "provider-info-title");
-  dialog.innerHTML = '<div class="provider-info-header"><div><span class="provider-info-beta">بتا · دریافت فیزیکی</span><h2 id="provider-info-title"></h2></div><form method="dialog"><button class="provider-info-close" type="submit" aria-label="بستن پنجره">×</button></form></div><div class="provider-info-content"></div><div class="provider-info-sources"><span>— یعنی این مورد در منبع پیدا نشد.</span><div class="provider-info-source-links"></div></div>';
-  document.body.append(dialog);
-  return dialog;
-}
-
-function showProviderInfo(button) {
-  const site = button.dataset.providerInfo;
-  const info = providerInfo[site] || {};
-  const dialog = ensureDialog();
-  dialog.querySelector("h2").textContent = button.dataset.providerInfoLabel || site;
-  const content = dialog.querySelector(".provider-info-content");
-  content.replaceChildren(
-    section("شرایط دریافت", [
-      row("حداقل خرید آنلاین", info.minimumPurchase),
-      row("حداقل موجودی لازم برای درخواست", info.minimum),
-      row("محصول‌ها و وزن‌ها", info.products),
-      row("روش دریافت", info.method),
-    ]),
-    section("هزینه‌های دریافت", [
-      row("کارمزد تحویل", info.deliveryCost),
-      row("هزینه ساخت و بسته‌بندی", info.makingCost),
-      row("ارسال", info.shippingCost),
-    ]),
-  );
-  const links = dialog.querySelector(".provider-info-source-links");
-  links.replaceChildren();
-  for (const { href, label } of info.sources || []) {
-    const a = document.createElement("a");
-    a.href = href;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.textContent = label;
-    links.append(a);
-  }
-  if (!dialog.open) dialog.showModal();
-}
-
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-provider-info]");
-  if (button) showProviderInfo(button);
-});

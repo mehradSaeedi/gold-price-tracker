@@ -2,6 +2,8 @@
 /bin/
 /dist/
 /build/
+/cmd/scraper/frontend/dist/
+/node_modules/
 *.exe
 *.exe~
 *.dll

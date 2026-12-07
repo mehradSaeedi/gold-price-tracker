@@ -1,0 +1,283 @@
+  <main class="mx-auto w-full max-w-[1800px] px-4 py-8 sm:px-6 lg:px-8">
+    <!-- /\ Keep the page title and live status together so the first screen stays focused on prices. -->
+    <header class="dashboard-masthead mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div class="dashboard-brand">
+        <p class="masthead-kicker mb-2 text-xs font-bold tracking-wide text-accent"><svg class="assay-mark" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="m5 9 4-5h18l4 5v18H5V9Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M5.5 9.5h25M10 14h16M10 18h16M12 22h12" stroke="currentColor" stroke-width="1.05" stroke-linecap="round"/><path d="M15 26h6" stroke="var(--color-copper)" stroke-width="1.6" stroke-linecap="round"/><path d="M3 9h2m26 0h2M18 2v2" stroke="var(--color-copper)" stroke-width="1.1" stroke-linecap="round"/></svg><span>بازار طلا <i aria-hidden="true">·</i> ۱۸ عیار</span></p>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">مقایسه قیمت پلتفرم‌ها</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-7 text-muted">قیمت اعلام‌شده، کارمزد و برآورد مبلغ نهایی خرید یا فروش را کنار هم ببینید.</p>
+      </div>
+      <div class="header-tools">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false" title="Change color theme">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
+        <p id="status" class="rounded-full border border-line bg-panel px-3 py-2 text-xs text-muted" data-feed-state="loading" role="status" aria-live="polite">
+          <span id="status-message">در حال دریافت قیمت‌ها…</span>
+          <span id="status-check" class="status-check" hidden>
+            <svg class="status-clock-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.1" stroke="currentColor" stroke-width="1.35"/><path d="M10 5.8v4.5l3 1.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="status-check-label">آخرین بررسی نرخ‌ها</span>
+            <time id="status-time"></time>
+          </span>
+        </p>
+      </div>
+    </header>
+
+    <!-- /\ The selected order size controls the existing per-gram fee estimates and the chart series. -->
+    <div class="order-controls mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-4 shadow-panel">
+      <label class="flex items-center gap-3 text-sm font-semibold" for="grams">
+        مقدار سفارش
+        <span class="flex items-center gap-2 font-normal text-muted">
+          <input id="grams" class="w-24 rounded-lg border border-line bg-panel px-3 py-2 text-center text-ink" type="number" min="0.001" max="10000" step="0.001" value="1" inputmode="decimal">
+          گرم
+        </span>
+      </label>
+    </div>
+
+    <!-- /\\ Group the market reference and customer decisions into one overview composition. -->
+    <section class="market-overview" aria-label="نمای کلی بازار طلا">
+      <div class="market-overview-heading">
+        <svg class="section-icon market-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v10l-8 4-8-4v-10Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m4.5 8.7 7.5 4 7.5-4M12 13v9M8 6.2l8 4.2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        <h2>نمای کلی بازار</h2>
+      </div>
+      <section id="decision-summary" class="decision-summary" role="group" aria-label="بهترین قیمت‌های فعلی و اختلاف احتمالی">
+      <article class="decision-card decision-buy">
+        <span class="summary-cursor-light" aria-hidden="true"></span>
+        <p id="best-buy-heading" class="decision-label text-xs font-bold text-muted">کمترین هزینه خرید</p>
+        <p id="best-buy-provider" class="mt-2 text-sm font-semibold">در انتظار قیمت‌ها…</p>
+        <p id="best-buy-amount" class="decision-amount mt-1 text-2xl font-bold tabular-nums text-buy">—</p>
+        <p id="best-buy-detail" class="mt-2 text-xs text-muted">برای وزن انتخاب‌شده، با احتساب کارمزد</p>
+      </article>
+      <article class="decision-card decision-sell">
+        <span class="summary-cursor-light" aria-hidden="true"></span>
+        <p id="best-sell-heading" class="decision-label text-xs font-bold text-muted">بیشترین دریافتی فروش</p>
+        <p id="best-sell-provider" class="mt-2 text-sm font-semibold">در انتظار قیمت‌ها…</p>
+        <p id="best-sell-amount" class="decision-amount mt-1 text-2xl font-bold tabular-nums text-sell">—</p>
+        <p id="best-sell-detail" class="mt-2 text-xs text-muted">برای وزن انتخاب‌شده، پس از کسر کارمزد</p>
+      </article>
+      <article class="decision-card decision-opportunity">
+        <span class="summary-cursor-light" aria-hidden="true"></span>
+        <p id="opportunity-heading" class="decision-label text-xs font-bold text-muted">سود احتمالی</p>
+        <p id="opportunity-route" class="mt-2 text-sm font-semibold">در انتظار نرخ‌های معتبر</p>
+        <p id="opportunity-amount" class="decision-amount mt-1 text-2xl font-bold tabular-nums">—</p>
+        <p id="opportunity-detail" class="mt-2 text-xs text-muted">برآورد برای وزن انتخاب‌شده، پس از کارمزدهای شناخته‌شده</p>
+      </article>
+      </section>
+
+      <section id="daily-range" class="dr-widget" aria-label="بازه قیمت روزانه خرید طلای ۱۸ عیار" hidden></section>
+    </section>
+
+    <!-- /\ One scrollable table keeps each provider's buy, sell, fee, and spread values on the same row. -->
+    <section class="provider-section" aria-labelledby="comparison-title">
+      <div class="flex flex-wrap items-end justify-between gap-2 border-b border-line px-4 py-4 sm:px-5">
+        <div>
+          <svg class="section-icon providers-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 20.5h17M5 20V8.5h5V20m4 0V4h5v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.7 11h1.6m5.4-3h1.6m-1.6 3h1.6m-1.6 3h1.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7.5" cy="5" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+          <h2 id="comparison-title" class="text-lg font-bold">مقایسه قیمت پلتفرم‌ها</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="comparison-view-toggle" role="group" aria-label="نمایش مقایسه قیمت">
+            <button type="button" data-comparison-view="table" aria-pressed="true">جدول</button>
+            <button type="button" data-comparison-view="landscape" aria-pressed="false">نمای قیمت</button>
+            <button type="button" data-comparison-view="heatmap" aria-pressed="false">نقشه حرارتی</button>
+          </div>
+          <button id="fee-columns-toggle" class="row-action fee-toggle" type="button" aria-controls="comparison-table" aria-expanded="false">نمایش کارمزدها</button>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="جدول قابل پیمایش افقی">
+        <table id="comparison-table" class="comparison-table fees-hidden" aria-describedby="comparison-help">
+          <caption id="comparison-help" class="sr-only">مقایسه قیمت و کارمزد خرید و فروش طلا در پلتفرم‌ها. ترتیب اولیه کمترین هزینه مؤثر خرید است.</caption>
+          <thead>
+            <tr>
+              <th class="provider-column" scope="col">ارائه‌دهنده</th>
+              <th class="trend-column" scope="col">
+                <div class="provider-trend-heading">
+                  <span class="provider-trend-title">روند</span>
+                  <span class="provider-trend-period" role="group" aria-label="بازه زمانی روند نمودارهای کوچک">
+                    <button type="button" data-provider-trend-period="24h" aria-label="۲۴ ساعت" aria-pressed="true">۲۴س</button>
+                    <button type="button" data-provider-trend-period="1h" aria-label="۱ ساعت" aria-pressed="false">۱س</button>
+                  </span>
+                  <span class="provider-trend-toggle" role="group" aria-label="نوع روند نمودارهای کوچک">
+                    <button type="button" data-provider-trend-side="buy" aria-pressed="true">خرید</button>
+                    <button type="button" data-provider-trend-side="sell" aria-pressed="false">فروش</button>
+                  </span>
+                  <small class="sr-only" id="provider-trend-meaning">سبز: بهتر برای خریدار</small>
+                </div>
+              </th>
+              <th class="buy-column" scope="col" aria-sort="ascending">
+                <button class="sort-button" type="button" data-sort-key="buyPrice" aria-pressed="true" aria-label="مرتب‌سازی بر اساس کمترین هزینه مؤثر خرید">
+                  <span>قیمت خرید</span><svg data-sort-icon="buyPrice" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+              </th>
+              <th class="sell-column" scope="col" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="sellPrice" aria-pressed="false" aria-label="مرتب‌سازی بر اساس بیشترین دریافتی مؤثر فروش">
+                  <span>قیمت فروش</span><svg data-sort-icon="sellPrice" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </th>
+              <th class="fee-column" scope="col" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="buyFee" aria-pressed="false" aria-label="مرتب‌سازی بر اساس کارمزد خرید">
+                  <span>کارمزد خرید</span><svg data-sort-icon="buyFee" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </th>
+              <th class="fee-column" scope="col" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="sellFee" aria-pressed="false" aria-label="مرتب‌سازی بر اساس کارمزد فروش">
+                  <span>کارمزد فروش</span><svg data-sort-icon="sellFee" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </th>
+              <th class="spread-column" scope="col" aria-sort="none">
+                <button class="sort-button" type="button" data-sort-key="spread" aria-pressed="false" aria-label="مرتب‌سازی بر اساس اختلاف مؤثر خرید و فروش">
+                  <span>اختلاف خرید و فروش</span><svg data-sort-icon="spread" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="comparison-rows">
+            <tr><td class="py-8 text-center text-sm text-muted" colspan="7">در حال دریافت قیمت‌ها…</td></tr>
+          </tbody>
+        </table>
+        <div id="price-landscape" class="price-landscape" role="region" aria-label="نمای مقایسه بصری قیمت ارائه‌دهندگان" hidden></div>
+        <div id="provider-heatmap" class="provider-heatmap" role="region" aria-label="نقشه حرارتی مقایسه ارائه‌دهندگان" hidden>
+          <div class="heatmap-toolbar" role="group" aria-label="معیار نقشه حرارتی">
+            <span>معیار</span>
+            <button type="button" data-heatmap-metric="buy" aria-pressed="true">خرید</button>
+            <button type="button" data-heatmap-metric="sell" aria-pressed="false">فروش</button>
+            <button type="button" data-heatmap-metric="spread" aria-pressed="false">اختلاف</button>
+          </div>
+          <div class="heatmap-legend" aria-label="راهنمای رنگ: طلایی رقابتی‌ترین، مسی رقابتی، گرافیتی میانه، و اسلیت کم‌رقابت‌تر">
+            <span>رقابتی‌ترین</span><span class="heatmap-legend-scale" aria-hidden="true"></span><span>کم‌رقابت‌تر</span>
+          </div>
+          <div id="provider-heatmap-grid" class="provider-heatmap-grid"></div>
+        </div>
+        <!-- /\\ On narrow screens, remind the reader that more columns are available sideways. -->
+        <p class="table-scroll-hint" aria-hidden="true">برای دیدن ستون‌های بیشتر، جدول را به چپ و راست بکشید.</p>
+      </div>
+      <p class="border-t border-line px-4 py-3 text-xs leading-6 text-muted sm:px-5">اختلاف هر پلتفرم برابر است با هزینه مؤثر خرید هر گرم منهای دریافتی مؤثر فروش هر گرم. اگر کارمزد نامشخص باشد، مبلغ نهایی و اختلاف قابل محاسبه نیست.</p>
+    </section>
+
+    <section class="analytics-workspace" aria-labelledby="analytics-title">
+      <div class="analytics-toolbar">
+        <header class="analytics-header">
+          <svg class="section-icon analytics-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19.5h16M5.5 17V5m0 12 4.2-4.5 3.2 2.2 5.6-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.5" cy="7.7" r="1.7" fill="var(--color-bg)" stroke="currentColor" stroke-width="1.4"/></svg>
+          <h2 id="analytics-title">تحلیل بازار</h2>
+        </header>
+        <div class="analytics-tabs" role="tablist" aria-label="نماهای تحلیل بازار">
+        <button id="history-tab" class="analytics-tab" type="button" role="tab" tabindex="0" aria-controls="history-overview" aria-selected="true" data-market-tab="history">
+          <span class="analytics-tab-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 4 4 6-7" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>روند قیمت</span>
+        </button>
+        <button id="offers-tab" class="analytics-tab" type="button" role="tab" tabindex="-1" aria-controls="best-offer-timeline" aria-selected="false" data-market-tab="offers">
+          <span class="analytics-tab-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 21h8m-4-4v4m4-13V3H8v5a4 4 0 0 0 8 0V3m0 2h4v2a4 4 0 0 1-4 4M8 5H4v2a4 4 0 0 0 4 4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>بهترین پیشنهاد</span>
+        </button>
+        <button id="advanced-chart-tab" class="analytics-tab" type="button" role="tab" tabindex="-1" aria-controls="chart-panel" aria-selected="false" data-market-tab="chart">
+          <span class="analytics-tab-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5v4m0 6v4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><rect x="7" y="9" width="4" height="6" rx="1" stroke="currentColor" stroke-width="1.65"/><path d="M17 3v2m0 8v3" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><rect x="15" y="5" width="4" height="8" rx="1" stroke="currentColor" stroke-width="1.65"/></svg></span><span>نمودار تحلیلی</span>
+        </button>
+        </div>
+      </div>
+      <div class="analytics-panels">
+      <section id="history-overview" class="history-overview" role="tabpanel" aria-labelledby="history-tab">
+      <div class="history-heading">
+        <h3 class="market-section-title">روند قیمت</h3>
+        <div class="history-filters">
+          <label for="history-site">ارائه‌دهنده<select id="history-site" aria-label="ارائه‌دهنده نمودار"></select></label>
+          <label for="history-side">نوع قیمت<select id="history-side" aria-label="نوع قیمت"><option value="buy">خرید</option><option value="sell">فروش</option></select></label>
+          <div class="history-ranges" role="group" aria-label="بازه تاریخچه">
+            <button type="button" data-history-range="24h" aria-pressed="true">۲۴ ساعت</button>
+            <button type="button" data-history-range="7d" aria-pressed="false">۷ روز</button>
+            <button type="button" data-history-range="30d" aria-pressed="false">۳۰ روز</button>
+          </div>
+        </div>
+      </div>
+      <div class="history-stats" aria-live="polite">
+        <article class="history-stat"><span>آخرین قیمت</span><strong id="history-latest">—</strong><small>تومان / گرم</small><small id="history-freshness" class="history-freshness" aria-live="polite">زمان دریافت نامشخص</small></article>
+        <article class="history-stat"><span>تغییر بازه</span><strong id="history-change">—</strong><small id="history-period">در بازه انتخابی</small></article>
+        <article class="history-stat"><span>کمترین</span><strong id="history-low">—</strong><small>تومان / گرم</small></article>
+        <article class="history-stat"><span>بیشترین</span><strong id="history-high">—</strong><small>تومان / گرم</small></article>
+      </div>
+      <div class="history-chart-wrap is-empty">
+        <div id="history-empty" class="history-empty" role="status">در حال دریافت تاریخچه…</div>
+        <div class="market-chart-frame">
+          <div id="history-y-axis" class="market-y-axis" aria-label="مقیاس قیمت بر حسب تومان"><span id="history-live-price" class="market-live-price"></span></div>
+          <div class="market-plot" id="history-plot">
+            <svg id="history-chart" viewBox="0 0 1000 250" role="img" aria-label="نمودار تغییرات قیمت در بازه انتخابی" preserveAspectRatio="none">
+              <defs><linearGradient id="history-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--color-gold)" stop-opacity=".3"/><stop offset="100%" stop-color="var(--color-gold)" stop-opacity="0"/></linearGradient></defs>
+              <g id="history-grid"></g><path id="history-area" class="history-area" d=""/><path id="history-line" class="history-line" d=""/><line id="history-crosshair" class="history-crosshair" y1="20" y2="220" visibility="hidden"/><line id="history-crosshair-level" class="history-crosshair-level" x1="10" x2="990" visibility="hidden"/><circle id="history-hover-ring" class="market-hover-ring history-hover-ring" r="10" cx="0" cy="0" visibility="hidden"/><circle id="history-dot" r="5" cx="0" cy="0"/>
+            </svg>
+            <div class="market-key-label market-key-high" id="history-key-high" hidden></div>
+            <div class="market-key-label market-key-low" id="history-key-low" hidden></div>
+            <div id="history-tooltip" class="history-tooltip" hidden></div>
+          </div>
+          <div class="market-x-axis" aria-label="مقیاس زمان"><span id="history-x-start"></span><span id="history-x-middle"></span><span id="history-x-end"></span></div>
+        </div>
+      </div>
+      <div class="history-foot">
+        <span id="history-coverage">—</span>
+      </div>
+      </section>
+
+      <section id="best-offer-timeline" class="best-offer-timeline" role="tabpanel" aria-labelledby="offers-tab" hidden>
+      <div class="best-offer-heading">
+        <h3 class="market-section-title">بهترین پیشنهاد در گذر زمان</h3>
+        <div class="best-offer-controls">
+          <label for="best-offer-side">جهت معامله<select id="best-offer-side"><option value="buy">بهترین خرید</option><option value="sell">بهترین فروش</option></select></label>
+          <div class="best-offer-ranges" role="group" aria-label="بازه نمودار پیشنهادها">
+            <button type="button" data-offer-range="24h" aria-pressed="true">۲۴ ساعت</button>
+            <button type="button" data-offer-range="7d" aria-pressed="false">۷ روز</button>
+            <button type="button" data-offer-range="30d" aria-pressed="false">۳۰ روز</button>
+          </div>
+        </div>
+      </div>
+      <div class="best-offer-stats" aria-live="polite">
+        <article><span id="best-offer-current-label">بهترین قیمت فعلی</span><strong id="best-offer-current">—</strong><small id="best-offer-provider">در انتظار داده</small></article>
+        <article><span id="best-offer-change-label">تغییر بهترین قیمت</span><strong id="best-offer-change">—</strong><small id="best-offer-change-note">با دریافت داده‌ها مشخص می‌شود</small></article>
+        <article><span>برنده‌های بازه</span><strong id="best-offer-leaders">—</strong><small>تعداد ارائه‌دهندگان متفاوت</small></article>
+        <article><span>بازه‌های دارای نرخ</span><strong id="best-offer-points">—</strong><small id="best-offer-coverage">بازه‌هایی که برایشان نرخ معتبر ثبت شده</small></article>
+      </div>
+      <div class="best-offer-chart-wrap is-empty">
+        <div id="best-offer-empty" class="best-offer-empty" role="status">در حال گردآوری بهترین پیشنهادها…</div>
+        <div class="market-chart-frame">
+          <div id="best-offer-y-axis" class="market-y-axis" aria-label="مقیاس قیمت بر حسب تومان"><span id="best-offer-live-price" class="market-live-price"></span></div>
+          <div class="market-plot" id="best-offer-plot">
+            <svg id="best-offer-chart" viewBox="0 0 1000 250" role="img" aria-label="تغییر بهترین قیمت بین ارائه‌دهندگان" preserveAspectRatio="none">
+              <defs><linearGradient id="best-offer-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--color-positive)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--color-positive)" stop-opacity="0"/></linearGradient></defs>
+              <g id="best-offer-grid"></g><path id="best-offer-area" d=""/><g id="best-offer-lines"></g><line id="best-offer-crosshair" class="best-offer-crosshair" y1="20" y2="220" visibility="hidden"/><line id="best-offer-crosshair-level" class="best-offer-crosshair-level" x1="10" x2="990" visibility="hidden"/><circle id="best-offer-hover-ring" class="market-hover-ring best-offer-hover-ring" r="10" cx="0" cy="0" visibility="hidden"/><circle id="best-offer-dot" r="5" cx="0" cy="0"/>
+            </svg>
+            <div class="market-key-label market-key-high" id="best-offer-key-high" hidden></div>
+            <div class="market-key-label market-key-low" id="best-offer-key-low" hidden></div>
+            <div id="best-offer-tooltip" class="best-offer-tooltip" hidden></div>
+          </div>
+          <div class="market-x-axis" aria-label="مقیاس زمان"><span id="best-offer-x-start"></span><span id="best-offer-x-middle"></span><span id="best-offer-x-end"></span></div>
+        </div>
+      </div>
+      <div id="best-offer-legend" class="best-offer-legend" aria-label="راهنمای ارائه‌دهندگان"></div>
+      <div class="best-offer-foot"><span id="best-offer-note">مبالغ با کارمزدهای شناخته‌شده و برای وزن سفارش انتخاب‌شده محاسبه می‌شوند.</span><span>هر نقطه، بهترین نرخ ثبت‌شده در آن بازه است.</span></div>
+      </section>
+
+      <section id="chart-panel" class="analytics-chart-panel overflow-hidden rounded-2xl border border-line bg-panel shadow-panel" role="tabpanel" aria-labelledby="advanced-chart-tab" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-4 py-4 sm:px-5">
+        <div>
+          <h2 id="chart-title" class="text-lg font-bold">نمودار قیمت</h2>
+          <p id="chart-status" class="sr-only" role="status" aria-live="polite"></p>
+        </div>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="grid gap-1 text-xs font-semibold text-muted" for="chart-site">ارائه‌دهنده
+            <select id="chart-site" class="min-w-[9rem] rounded-lg border border-line bg-panel px-3 py-2 text-ink" disabled><option>در حال بارگذاری…</option></select>
+          </label>
+          <div class="chart-compare-wrap">
+            <button id="chart-compare-trigger" class="chart-compare-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="chart-compare-menu">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 15V9m5 6V5m5 10v-4m4 4V7M2 17h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>مقایسه</span><span id="chart-compare-count" class="chart-compare-count" aria-hidden="true"></span>
+            </button>
+            <div id="chart-compare-menu" class="chart-compare-menu" hidden>
+              <div class="chart-compare-heading"><span>سایت‌های مقایسه</span><button id="chart-compare-close" type="button" aria-label="بستن">×</button></div>
+              <p>سایت‌های دلخواه را برای نمایش کندل‌ها کنار هم انتخاب کنید.</p>
+              <div id="chart-sites" aria-label="سایت‌های نمودار"></div>
+            </div>
+          </div>
+          <label class="grid gap-1 text-xs font-semibold text-muted" for="chart-side">نوع قیمت
+            <select id="chart-side" class="min-w-[7rem] rounded-lg border border-line bg-panel px-3 py-2 text-ink"><option value="buy">خرید</option><option value="sell">فروش</option></select>
+          </label>
+        </div>
+      </div>
+      <div class="p-2 sm:p-4"><div id="candle-chart" aria-label="نمودار کندلی قیمت طلا"></div></div>
+      </section>
+      </div>
+    </section>
+
+  </main>

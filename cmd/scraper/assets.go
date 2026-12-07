@@ -11,7 +11,7 @@ import (
 
 // /\ Bundle the dashboard and chart assets so the server can run from any working directory.
 //
-//go:embed frontend fonts charting_library
+//go:embed frontend/dist fonts charting_library
 var page embed.FS
 
 type gzipResponseWriter struct {
@@ -65,7 +65,7 @@ func chartAssetHandler(next http.Handler) http.Handler {
 
 func registerAssetHandlers(mux *http.ServeMux) {
 
-	frontend, err := fs.Sub(page, "frontend")
+	frontend, err := fs.Sub(page, "frontend/dist")
 	if err != nil {
 		log.Fatalf("open embedded frontend: %v", err)
 	}
