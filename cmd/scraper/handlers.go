@@ -138,6 +138,7 @@ func parseCandleTime(value string) (*time.Time, error) {
 }
 
 func registerAPIHandlers(mux *http.ServeMux, store *priceStore, health *healthStore, database *storage.Postgres) {
+	registerProviderHistoryPreviewHandler(mux)
 	// /\ The page polls this endpoint to fill its price table.
 	mux.HandleFunc("/api/prices", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

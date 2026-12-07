@@ -2,7 +2,7 @@ import React, { createElement, useCallback, useEffect, useLayoutEffect, useMemo,
 import { createRoot } from 'react-dom/client';
 import dashboardMarkup from './dashboard.html?raw';
 import { DecisionSummary, ComparisonRows, PriceLandscape, ProviderHeatmap, ProviderDialog } from './components.jsx';
-import { HistoryOverview, BestOfferTimeline, DailyRange } from './market-charts.jsx';
+import { HistoryOverview, BestOfferTimeline, DailyRange, ProviderHistoryPreview } from './market-charts.jsx';
 import { displayProviderName } from './lib/provider-data.js';
 import './styles/app.css';
 import './styles/styles.css';
@@ -48,6 +48,7 @@ function treeToReact(node, key, state) {
   if (id === 'provider-heatmap-grid') return <ProviderHeatmap key={key} prices={state.prices} grams={state.grams} metric={state.heatMetric} pinned={state.spotlightPinned} hovered={state.spotlightHovered} focused={state.spotlightFocused} onPin={state.onSpotlightPin} onHover={state.setSpotlightHovered} onFocus={state.setSpotlightFocused} />;
   if (id === 'history-overview') return <HistoryOverview key={key} prices={state.prices} grams={state.grams} site={state.historySite} setSite={state.setHistorySite} side={state.historySide} setSide={state.setHistorySide} range={state.historyRange} setRange={state.setHistoryRange} hidden={state.marketTab !== 'history'} />;
   if (id === 'best-offer-timeline') return <BestOfferTimeline key={key} prices={state.prices} grams={state.grams} side={state.offerSide} setSide={state.setOfferSide} range={state.offerRange} setRange={state.setOfferRange} hidden={state.marketTab !== 'offers'} />;
+  if (id === 'provider-history-preview') return <ProviderHistoryPreview key={key} hidden={state.marketTab !== 'provider-preview'} />;
   if (id === 'daily-range') return <DailyRange key={key} prices={state.prices} grams={state.grams} onOpenChart={state.onOpenMedianChart} />;
 
   const props = { key };
@@ -87,8 +88,8 @@ function treeToReact(node, key, state) {
   }
   if (id === 'provider-heatmap') props.hidden = state.view !== 'heatmap';
   if (id === 'fee-columns-toggle') { props['aria-expanded'] = state.feesVisible; props.onClick = () => state.setFeesVisible(value => !value); }
-  if (id === 'history-tab' || id === 'offers-tab' || id === 'advanced-chart-tab') {
-    const tab = id === 'history-tab' ? 'history' : id === 'offers-tab' ? 'offers' : 'chart';
+  if (id === 'history-tab' || id === 'offers-tab' || id === 'advanced-chart-tab' || id === 'provider-preview-tab') {
+    const tab = id === 'history-tab' ? 'history' : id === 'offers-tab' ? 'offers' : id === 'provider-preview-tab' ? 'provider-preview' : 'chart';
     props['aria-selected'] = state.marketTab === tab;
     props.tabIndex = state.marketTab === tab ? 0 : -1;
     props.onClick = () => state.setMarketTab(tab);
@@ -96,6 +97,7 @@ function treeToReact(node, key, state) {
   if (id === 'history-overview') props.hidden = state.marketTab !== 'history';
   if (id === 'best-offer-timeline') props.hidden = state.marketTab !== 'offers';
   if (id === 'chart-panel') props.hidden = state.marketTab !== 'chart';
+  if (id === 'provider-history-preview') props.hidden = state.marketTab !== 'provider-preview';
   if (id === 'history-site') { props.value = state.historySite; props.onChange = event => state.setHistorySite(event.target.value); }
   if (id === 'history-side') { props.value = state.historySide; props.onChange = event => state.setHistorySide(event.target.value); }
   if (id === 'best-offer-side') { props.value = state.offerSide; props.onChange = event => state.setOfferSide(event.target.value); }
