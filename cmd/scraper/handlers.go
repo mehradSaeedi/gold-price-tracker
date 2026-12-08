@@ -138,6 +138,53 @@ func parseCandleTime(value string) (*time.Time, error) {
 }
 
 func registerAPIHandlers(mux *http.ServeMux, store *priceStore, health *healthStore, database *storage.Postgres) {
+	registerHistoryArchiveHandler(mux)
+	// The history graph only needs each bucket's closing quote, so use indexed lookups
+	// instead of calculating full OHLC candles from every stored observation.
+	mux.HandleFunc("/api/history-line", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeAPIError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+			return
+		}
+		query := r.URL.Query()
+		site := query.Get("site")
+		if site == "" {
+			writeAPIError(w, http.StatusBadRequest, "invalid_parameter", "site is required")
+			return
+		}
+		options, err := parseHistoryOptions(query)
+		if err != nil {
+			writeAPIError(w, http.StatusBadRequest, "invalid_parameter", err.Error())
+			return
+		}
+		if options.from == nil {
+			writeAPIError(w, http.StatusBadRequest, "invalid_parameter", "from is required")
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		candles, err := database.HistoryLine(
+			ctx,
+			site,
+			options.interval,
+			options.seconds,
+			options.from,
+			options.to,
+			options.limit,
+			options.grams,
+		)
+		if err != nil {
+			log.Printf("load %s history line: %v", site, err)
+			writeAPIError(w, http.StatusInternalServerError, "internal_error", "could not load history")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if err := json.NewEncoder(w).Encode(candles); err != nil {
+			log.Printf("encode history line: %v", err)
+		}
+	})
+
 	// /\ The page polls this endpoint to fill its price table.
 	mux.HandleFunc("/api/prices", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

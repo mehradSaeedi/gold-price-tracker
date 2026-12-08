@@ -237,8 +237,8 @@ func (p *Postgres) Candles(ctx context.Context, site, interval string, seconds i
 	gramsParam := len(args) + 1
 	args = append(args, grams)
 	rows, err := p.pool.Query(ctx, `
-		WITH bucketed AS (
-			SELECT id, site, fetched_at,
+		WITH priced AS (
+			SELECT id, fetched_at,
 			       -- /\ Convert each known fee to its per-gram effect before OHLC picks the extremes.
 			       CASE
 			         WHEN fee_included_in_price OR buy_fee_rate IS NULL THEN buy_toman
@@ -251,24 +251,36 @@ func (p *Postgres) Candles(ctx context.Context, site, interval string, seconds i
 			       END AS sell_price,
 			       -- /\ Tell the chart if any observation had to fall back to an unadjusted quote.
 			       (fee_included_in_price OR buy_fee_rate IS NOT NULL) AS buy_fees_known,
-				       (fee_included_in_price OR sell_fee_rate IS NOT NULL) AS sell_fees_known,
-				       date_bin($1::interval, fetched_at, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS bucket
+			       (fee_included_in_price OR sell_fee_rate IS NOT NULL) AS sell_fees_known,
+			       date_bin($1::interval, fetched_at, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS bucket
 			FROM price_observations
 			WHERE `+strings.Join(filters, " AND ")+`
+		), ordered AS (
+			-- One chronological ordering supplies both open and close prices for each bucket.
+			SELECT *,
+			       FIRST_VALUE(buy_price) OVER candle_order AS buy_open,
+			       LAST_VALUE(buy_price) OVER candle_order AS buy_close,
+			       FIRST_VALUE(sell_price) OVER candle_order AS sell_open,
+			       LAST_VALUE(sell_price) OVER candle_order AS sell_close
+			FROM priced
+			WINDOW candle_order AS (
+				PARTITION BY bucket ORDER BY fetched_at, id
+				ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+			)
 		), grouped AS (
 			SELECT bucket,
-			       (array_agg(buy_price ORDER BY fetched_at, id))[1] AS buy_open,
+			       MIN(buy_open) AS buy_open,
 			       MAX(buy_price) AS buy_high,
 			       MIN(buy_price) AS buy_low,
-			       (array_agg(buy_price ORDER BY fetched_at DESC, id DESC))[1] AS buy_close,
-			       (array_agg(sell_price ORDER BY fetched_at, id))[1] AS sell_open,
+			       MIN(buy_close) AS buy_close,
+			       MIN(sell_open) AS sell_open,
 			       MAX(sell_price) AS sell_high,
 			       MIN(sell_price) AS sell_low,
-			       (array_agg(sell_price ORDER BY fetched_at DESC, id DESC))[1] AS sell_close,
+			       MIN(sell_close) AS sell_close,
 			       BOOL_AND(buy_fees_known) AS buy_fees_known,
 			       BOOL_AND(sell_fees_known) AS sell_fees_known,
 			       COUNT(*) AS observation_count
-			FROM bucketed
+			FROM ordered
 			GROUP BY bucket
 		)
 		SELECT bucket, buy_open, buy_high, buy_low, buy_close,
@@ -303,6 +315,82 @@ func (p *Postgres) Candles(ctx context.Context, site, interval string, seconds i
 	// /\ The query finds the newest buckets first to apply the limit; return them chronologically for charting.
 	for left, right := 0, len(candles)-1; left < right; left, right = left+1, right-1 {
 		candles[left], candles[right] = candles[right], candles[left]
+	}
+	return candles, nil
+}
+
+// HistoryLine returns the last observed quote in each requested time bucket.
+// Unlike Candles, it does not scan every observation to calculate highs and lows;
+// the provider/time index can find each bucket's closing observation directly.
+func (p *Postgres) HistoryLine(ctx context.Context, site, interval string, seconds int64, from, to *time.Time, limit int, grams float64) ([]Candle, error) {
+	if site == "" || seconds <= 0 || from == nil || limit <= 0 || math.IsNaN(grams) || math.IsInf(grams, 0) || grams < 0.001 || grams > 10000 {
+		return nil, fmt.Errorf("history line site, range, interval, limit, and order size must be valid")
+	}
+	intervalValue := fmt.Sprintf("%d seconds", seconds)
+	rows, err := p.pool.Query(ctx, `
+		WITH params AS (
+			SELECT $1::interval AS width,
+			       $3::timestamptz AS range_start,
+			       COALESCE($4::timestamptz, now()) AS range_end
+		), candidate_buckets AS (
+			SELECT generate_series(
+				date_bin(width, range_start, TIMESTAMPTZ '2000-01-01 00:00:00+00'),
+				date_bin(width, range_end - INTERVAL '1 microsecond', TIMESTAMPTZ '2000-01-01 00:00:00+00'),
+				width
+			) AS bucket
+			FROM params
+		), buckets AS (
+			SELECT bucket
+			FROM candidate_buckets
+			ORDER BY bucket DESC
+			LIMIT $5
+		)
+		SELECT buckets.bucket,
+		       CASE
+		         WHEN quote.fee_included_in_price OR quote.buy_fee_rate IS NULL THEN quote.buy_toman
+		         ELSE round(quote.buy_toman::numeric * (1::numeric + quote.buy_fee_rate::numeric) + quote.buy_fee_fixed_toman::numeric / $6::numeric)::bigint
+		       END AS buy_close,
+		       CASE
+		         WHEN quote.fee_included_in_price OR quote.sell_fee_rate IS NULL THEN quote.sell_toman
+		         ELSE round(quote.sell_toman::numeric * (1::numeric - quote.sell_fee_rate::numeric) - quote.sell_fee_fixed_toman::numeric / $6::numeric)::bigint
+		       END AS sell_close,
+		       (quote.fee_included_in_price OR quote.buy_fee_rate IS NOT NULL) AS buy_fees_known,
+		       (quote.fee_included_in_price OR quote.sell_fee_rate IS NOT NULL) AS sell_fees_known
+		FROM buckets
+		CROSS JOIN params
+		JOIN LATERAL (
+			SELECT buy_toman, sell_toman,
+			       buy_fee_rate, buy_fee_fixed_toman,
+			       sell_fee_rate, sell_fee_fixed_toman,
+			       fee_included_in_price
+			FROM price_observations
+			WHERE site = $2
+			  AND fetched_at >= GREATEST(buckets.bucket, params.range_start)
+			  AND fetched_at < LEAST(buckets.bucket + params.width, params.range_end)
+			ORDER BY fetched_at DESC, id DESC
+			LIMIT 1
+		) AS quote ON TRUE
+		ORDER BY buckets.bucket ASC
+	`, intervalValue, site, *from, to, limit, grams)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	candles := make([]Candle, 0, limit)
+	for rows.Next() {
+		candle := Candle{Site: site, Interval: interval, OrderSizeGrams: grams, ObservationCount: 1}
+		if err := rows.Scan(
+			&candle.Timestamp,
+			&candle.Buy.Close, &candle.Sell.Close,
+			&candle.BuyFeesKnown, &candle.SellFeesKnown,
+		); err != nil {
+			return nil, err
+		}
+		candles = append(candles, candle)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return candles, nil
 }
