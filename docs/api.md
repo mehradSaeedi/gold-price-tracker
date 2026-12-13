@@ -1,3 +1,6 @@
+> Machine-readable Swagger/OpenAPI specification: [openapi.yaml](openapi.yaml).
+> Open it in Swagger Editor or Swagger UI to browse and try the API.
+
 ## Quote timestamps and freshness
 
 - `fetchedAt` is when this server accepted the quote.
@@ -25,7 +28,7 @@ Each entry contains:
 - `lastSuccessAt`: Time the collector most recently received and accepted a
   valid quote. It is `null` before the first successful quote.
 - `lastError`: A brief, sanitized description of the most recent fetch,
-  connection, or quote-processing error. It is omitted when there is no37gg
+  connection, or quote-processing error. It is omitted when there is no
   recorded error.
 - `lastErrorAt`: Time of the most recent recorded error. It is `null` before
   any error and it's always present.
@@ -49,15 +52,17 @@ Each item in the `GET /api/prices` response describes one configured provider.
 - `sourceUnitType`: Provider’s original unit identifier, when supplied. It may be omitted.
 - `fetchedAt`: Time this server accepted the latest quote. It is zero time before a quote is available.
 - `timestamp`: Provider-reported quote time, when supplied. It may be omitted.
-- `ageSeconds`: Whole seconds since `fetchedAt`, calculated when the response is generated. It is zero before a quote is available.
-- `flatSeconds`: Total time the quote remained exactly unchanged during the rolling 24-hour analysis window. It is zero when no qualifying flat period has been .
+- `ageSeconds`: Whole seconds since `fetchedAt`, calculated when the API response is generated. It is zero before a quote is available.
+- `flatSeconds`: Total time the quote remained exactly unchanged during the rolling analysis window. It is zero when no qualifying flat period has been found.
 - `jumpCount`: Number of observed buy or sell price changes during that analysis window. It is zero when there are no recorded changes.
 - `unchanged`: Whether the quote met the server’s unchanged-price criteria. This is a data-quality signal, not a statement that the provider is unavailable.
 - `available`: `true` after a valid quote has been received; otherwise `false`.
 - `stale`: `true` when no valid quote is available or the latest accepted quote is more than 90 seconds old.
 
-Fields tagged `omitempty` may be absent from the JSON response. In particular, fee objects, `timestamp`, `change24h`, `unitType`, and `sourceUnitType` are optional. The exact `unchanged` thresholds are implementation details and may change.
-
+Fields tagged `omitempty` may be absent from the JSON response. In particular,
+fee objects, `timestamp`, `change24h`, `unitType`, and `sourceUnitType` are
+optional. The exact `unchanged` thresholds are implementation details and may
+change.
 
 ## Errors
 
@@ -76,7 +81,6 @@ human-readable message:
 ## Historical data
 
 - **Time bounds:** `from` is inclusive and `to` is exclusive. Both filter on when our server fetched the quote (`fetchedAt`).
-
 - **Ordering and limit:** The API selects the newest matching buckets up to `limit`, then returns them in chronological order, oldest first.
 
 ### `GET /api/candles`
@@ -90,12 +94,12 @@ Supported intervals are `1m`, `5m`, `15m`, `1h`, and `1d`. The default limit is
 defaults to 1 and is used when applying fixed fees to prices.
 
 - **Fees in candles:** Prices are adjusted to the customer’s total for the requested `grams` when fee information is known. If a fee is unknown, the raw quote is used; `buyFeesKnown` and `sellFeesKnown` flag whether fees were known for all observations in that candle.
-
 - **Price units:** Candle OHLC values are per-gram prices after fee adjustment. In `/api/best-offers`, `buyToman` and `sellToman` are totals for the requested number of grams.
-
 - **Empty buckets:** Candles omit buckets with no observations. Best offers also omit buckets without any observations from configured providers. If a bucket has observations but no provider with known fees for one side, that side’s `buySite`/`sellSite` is omitted and its price is zero.
 
-**Range defaults:** Candles have no default time bounds; when omitted, the query can include the full available history, subject to `limit`. Best offers default to a range of the newest `limit` intervals ending now.
+**Range defaults:** Candles have no default time bounds; when omitted, the
+query can include the full available history, subject to `limit`. Best offers
+default to a range of the newest `limit` intervals ending now.
 
 ### `GET /api/best-offers`
 

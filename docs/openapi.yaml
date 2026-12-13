@@ -1,0 +1,571 @@
+openapi: 3.1.0
+info:
+  title: Gold Price Tracker API
+  version: 1.0.0
+  description: >-
+    Read-only HTTP API for current provider quotes, collector health, and
+    historical gold-price data. Responses use JSON. Times are RFC 3339.
+servers:
+  - url: /
+    description: Same host serving the dashboard
+tags:
+  - name: Quotes
+    description: Current provider price quotes
+  - name: Health
+    description: Collector fetch and connection health
+  - name: History
+    description: Historical prices, candles, and best offers
+paths:
+  /api/prices:
+    get:
+      tags: [Quotes]
+      summary: Get current provider quotes
+      description: >-
+        Returns one item for every configured provider, including providers
+        that have not yet returned a quote since startup. Stale means the
+        latest accepted quote is over 90 seconds old, or no quote is available.
+        Optional fields tagged omitempty may be absent.
+      operationId: getPrices
+      responses:
+        '200':
+          description: Current quote state for configured providers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Price'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /api/providers:
+    get:
+      tags: [Health]
+      summary: Get scraper health
+      description: >-
+        Reports collector attempts and connection health, joined with current
+        quote availability and freshness. Health state is in memory and resets
+        when the service restarts; it does not certify provider business status
+        or quote correctness.
+      operationId: getProviders
+      responses:
+        '200':
+          description: Health state for configured providers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProviderStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /api/candles:
+    get:
+      tags: [History]
+      summary: Get OHLC candles for one provider
+      description: >-
+        Returns fee-adjusted per-gram buy and sell OHLC values. Empty buckets
+        are omitted. Results select the newest matching buckets up to limit and
+        are returned oldest first. `from` is inclusive and `to` is exclusive;
+        both filter by server fetch time. When fee information is unknown, the
+        raw quote is used and the corresponding feesKnown flag is false. There
+        are no default time bounds, so omitting both can query old history up to
+        the result limit.
+      operationId: getCandles
+      parameters:
+        - $ref: '#/components/parameters/Site'
+        - $ref: '#/components/parameters/Interval'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Grams'
+      responses:
+        '200':
+          description: Matching candles in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Candle'
+        '400':
+          $ref: '#/components/responses/InvalidParameter'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/history-line:
+    get:
+      tags: [History]
+      summary: Get the closing quote for each bucket
+      description: >-
+        Optimized line-chart endpoint. Requires `site` and `from`; `to` is
+        exclusive. Returns the same candle-shaped object as `/api/candles`, but
+        only buy.close and sell.close contain price values. The other OHLC
+        members are zero, and observationCount is 1 for each returned point.
+        Prices are adjusted for known fees and order size.
+      operationId: getHistoryLine
+      parameters:
+        - $ref: '#/components/parameters/Site'
+        - $ref: '#/components/parameters/Interval'
+        - $ref: '#/components/parameters/FromRequired'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Grams'
+      responses:
+        '200':
+          description: Closing quote points in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryLinePoint'
+        '400':
+          $ref: '#/components/responses/InvalidParameter'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/best-offers:
+    get:
+      tags: [History]
+      summary: Get best buy and sell offers by bucket
+      description: >-
+        For each bucket, selects the lowest known-fee customer buy total and
+        highest known-fee customer sell total among configured providers.
+        Providers are considered regardless of current unchanged status. A
+        provider is excluded for one side when its price matches the latest
+        quote in either adjacent bucket. Empty buckets are omitted. If a bucket
+        has data but no provider with known fees on one side, that side's fields
+        are omitted. `buyToman` and `sellToman` are totals for `grams`.
+        `from` is inclusive and `to` is exclusive; both filter server fetch time.
+        When `from` is omitted, the range defaults to the newest `limit`
+        intervals ending now; when `to` is omitted, it defaults to now.
+      operationId: getBestOffers
+      parameters:
+        - $ref: '#/components/parameters/Interval'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Grams'
+      responses:
+        '200':
+          description: Best known-fee offers in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BestOfferPoint'
+        '400':
+          $ref: '#/components/responses/InvalidParameter'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/history-archive:
+    get:
+      tags: [History]
+      summary: Get long-range chart history
+      description: >-
+        Loads the selected provider's external historical feed when available.
+        If not, it may return a benchmark provider's points as an estimate.
+        `kind` is `archive` for the selected provider or `estimate` for a
+        benchmark. Failed or unavailable feeds return available=false and an
+        empty points array rather than an upstream error response.
+      operationId: getHistoryArchive
+      parameters:
+        - name: site
+          in: query
+          required: false
+          description: >-
+            Provider identifier to request or estimate history for. If omitted,
+            the handler treats it as an empty provider name and may return a
+            benchmark estimate.
+          schema:
+            type: string
+          example: Goldika
+      responses:
+        '200':
+          description: Historical archive or benchmark estimate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryArchive'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+components:
+  parameters:
+    Site:
+      name: site
+      in: query
+      required: true
+      description: Configured provider identifier, for example Goldika or Daric
+      schema:
+        type: string
+      example: Goldika
+    Interval:
+      name: interval
+      in: query
+      required: true
+      description: Bucket width
+      schema:
+        type: string
+        enum: [1m, 5m, 15m, 1h, 1d]
+      example: 15m
+    From:
+      name: from
+      in: query
+      required: false
+      description: Inclusive RFC 3339 lower bound on server fetch time
+      schema:
+        type: string
+        format: date-time
+      example: '2026-10-26T00:00:00Z'
+    FromRequired:
+      name: from
+      in: query
+      required: true
+      description: Inclusive RFC 3339 lower bound on server fetch time
+      schema:
+        type: string
+        format: date-time
+      example: '2026-10-26T00:00:00Z'
+    To:
+      name: to
+      in: query
+      required: false
+      description: Exclusive RFC 3339 upper bound on server fetch time
+      schema:
+        type: string
+        format: date-time
+      example: '2026-10-27T00:00:00Z'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of newest matching buckets to return
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2000
+        default: 500
+      example: 500
+    Grams:
+      name: grams
+      in: query
+      required: false
+      description: >-
+        Requested order size in grams. Fixed fees are allocated across this
+        quantity. Valid range is 0.001 through 10000.
+      schema:
+        type: number
+        format: double
+        minimum: 0.001
+        maximum: 10000
+        default: 1
+      example: 1
+  responses:
+    InvalidParameter:
+      description: Invalid query parameter
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIErrorResponse'
+          example:
+            error:
+              code: invalid_parameter
+              message: limit must be between 1 and 2000
+    MethodNotAllowed:
+      description: Only GET is supported
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIErrorResponse'
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed
+    InternalError:
+      description: The server could not load the requested historical data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIErrorResponse'
+          example:
+            error:
+              code: internal_error
+              message: could not load candles
+  schemas:
+    Fee:
+      type: object
+      description: Known fee for one transaction side; rate is a fraction
+      required: [rate, fixedToman]
+      properties:
+        rate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Fractional fee rate; 0.005 means 0.5 percent
+          example: 0.005
+        fixedToman:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Fixed fee in tomans
+          example: 0
+    Price:
+      type: object
+      required:
+        - site
+        - source
+        - buy
+        - sell
+        - fetchedAt
+        - flatSeconds
+        - jumpCount
+        - unchanged
+        - available
+        - stale
+        - ageSeconds
+      properties:
+        site:
+          type: string
+          example: Goldika
+        source:
+          type: string
+          example: Goldika public API
+        buy:
+          type: integer
+          format: int64
+          description: Customer cost to buy one gram; tomans per gram
+          example: 25977489
+        sell:
+          type: integer
+          format: int64
+          description: Customer proceeds from selling one gram; tomans per gram
+          example: 25361422
+        buyFee:
+          $ref: '#/components/schemas/Fee'
+        sellFee:
+          $ref: '#/components/schemas/Fee'
+        feeIncludedInPrice:
+          type: boolean
+          description: Omitted when false; true means quote prices already include fees
+          example: true
+        change24h:
+          type: number
+          format: double
+          description: Provider-reported 24-hour change, when available
+        unitType:
+          type: string
+          description: Normalized unit identifier, when available
+        sourceUnitType:
+          type: string
+          description: Provider's original unit identifier, when available
+        fetchedAt:
+          type: string
+          format: date-time
+          description: Server time the quote was accepted; zero time before first quote
+          example: '2026-11-02T12:33:44.078Z'
+        timestamp:
+          type: string
+          format: date-time
+          description: Provider-reported quote time, when supplied
+        flatSeconds:
+          type: integer
+          format: int64
+          description: Exact unchanged duration in the rolling analysis window
+          example: 0
+        jumpCount:
+          type: integer
+          format: int64
+          description: Observed buy or sell price changes in the analysis window
+          example: 5
+        unchanged:
+          type: boolean
+          description: Data-quality signal based on backend flat-time and jump thresholds
+        available:
+          type: boolean
+          description: Whether a valid quote has been received
+        stale:
+          type: boolean
+          description: True when quote is unavailable or older than 90 seconds
+        ageSeconds:
+          type: integer
+          format: int64
+          description: Whole seconds since fetchedAt; zero before first quote
+    ProviderStatus:
+      type: object
+      required:
+        - site
+        - available
+        - stale
+        - unchanged
+        - lastAttemptAt
+        - lastSuccessAt
+        - lastErrorAt
+        - consecutiveFailures
+      properties:
+        site:
+          type: string
+          example: Goldika
+        available:
+          type: boolean
+        stale:
+          type: boolean
+        unchanged:
+          type: boolean
+        lastAttemptAt:
+          type: [string, 'null']
+          format: date-time
+          description: Most recent fetch attempt or connection session
+        lastSuccessAt:
+          type: [string, 'null']
+          format: date-time
+          description: Most recent accepted quote
+        lastErrorAt:
+          type: [string, 'null']
+          format: date-time
+          description: Most recent recorded error
+        lastError:
+          type: string
+          description: Omitted if no error has been recorded
+        consecutiveFailures:
+          type: integer
+          minimum: 0
+    OHLC:
+      type: object
+      required: [open, high, low, close]
+      properties:
+        open:
+          type: integer
+          format: int64
+        high:
+          type: integer
+          format: int64
+        low:
+          type: integer
+          format: int64
+        close:
+          type: integer
+          format: int64
+    Candle:
+      type: object
+      required:
+        - site
+        - interval
+        - timestamp
+        - buy
+        - sell
+        - orderSizeGrams
+        - buyFeesKnown
+        - sellFeesKnown
+        - observationCount
+      properties:
+        site:
+          type: string
+          example: Goldika
+        interval:
+          type: string
+          enum: [1m, 5m, 15m, 1h, 1d]
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC start of the bucket
+        buy:
+          $ref: '#/components/schemas/OHLC'
+        sell:
+          $ref: '#/components/schemas/OHLC'
+        orderSizeGrams:
+          type: number
+          format: double
+          example: 1
+        buyFeesKnown:
+          type: boolean
+        sellFeesKnown:
+          type: boolean
+        observationCount:
+          type: integer
+          format: int64
+          minimum: 0
+    HistoryLinePoint:
+      allOf:
+        - $ref: '#/components/schemas/Candle'
+      description: >-
+        Same JSON shape as Candle. Only buy.close and sell.close carry prices;
+        other OHLC values are zero, observationCount is 1.
+    BestOfferPoint:
+      type: object
+      required: [timestamp]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC start of the bucket
+        buySite:
+          type: string
+          description: Omitted if no provider has a known-fee buy offer
+          example: Goldika
+        buyToman:
+          type: integer
+          format: int64
+          description: Total customer cost for the requested grams; omitted when unavailable
+          example: 25977489
+        sellSite:
+          type: string
+          description: Omitted if no provider has a known-fee sell offer
+          example: Daric
+        sellToman:
+          type: integer
+          format: int64
+          description: Total customer proceeds for the requested grams; omitted when unavailable
+          example: 25620000
+    ArchivePoint:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          description: Provider feed's original date or timestamp key
+          example: '2026-11-02'
+        value:
+          type: number
+          format: double
+          description: Historical price value
+    HistoryArchive:
+      type: object
+      required: [site, available, points]
+      properties:
+        site:
+          type: string
+          description: Requested provider identifier
+          example: Goldika
+        sourceSite:
+          type: string
+          description: Provider whose feed supplied the points; omitted when unavailable
+        kind:
+          type: string
+          enum: [archive, estimate]
+          description: Omitted when no points are available
+        available:
+          type: boolean
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchivePoint'
+    APIErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: invalid_parameter
+            message:
+              type: string
+              example: limit must be between 1 and 2000

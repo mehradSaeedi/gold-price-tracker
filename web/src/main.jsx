@@ -1,5 +1,6 @@
 import React, { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AuthGate } from './auth.jsx';
 import dashboardMarkup from './dashboard.html?raw';
 import { DecisionSummary, ComparisonRows, PriceLandscape, ProviderHeatmap, ProviderDialog } from './components.jsx';
 import { HistoryOverview, BestOfferTimeline, DailyRange } from './market-charts.jsx';
@@ -319,4 +320,4 @@ function Dashboard() {
   return <>{elements}<ProviderDialog price={selectedProvider} onClose={() => setSelectedProvider(null)} /></>;
 }
 
-createRoot(document.getElementById('root')).render(<Dashboard />);
+createRoot(document.getElementById('root')).render(<AuthGate Dashboard={Dashboard} />);

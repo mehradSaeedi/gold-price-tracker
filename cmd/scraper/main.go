@@ -24,6 +24,15 @@ func main() {
 		log.Printf("could not load .env file; check its syntax and permissions")
 	}
 
+	smsClient, err := newSMSIRClientFromEnv()
+	if err != nil {
+		log.Fatalf("configure SMS login: %v", err)
+	}
+	auth, err := newAuthService(smsClient)
+	if err != nil {
+		log.Fatalf("configure login allowlist: %v", err)
+	}
+
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		log.Fatal(err)
@@ -130,9 +139,10 @@ func main() {
 		start:             myshemsh.Start,
 	}, store, health, database)
 
+	auth.registerHandlers(mux)
 	registerAPIHandlers(mux, store, health, database)
 	registerAssetHandlers(mux)
 
-	log.Println("Dashboard available at http://localhost:8080")
-	log.Fatal(http.ListenAndServe("0.0.0.0:8080", mux))
+	log.Println("Dashboard available on the configured HTTPS domain")
+	log.Fatal(http.ListenAndServe("0.0.0.0:8080", auth.middleware(mux)))
 }
